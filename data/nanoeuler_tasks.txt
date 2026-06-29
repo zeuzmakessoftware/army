@@ -1,0 +1,163 @@
+# Nanoeuler Task-Specific Corpus
+
+This original corpus is written for the nanoeuler project. It contains
+instruction-style examples, command examples, and expected explanations. The
+format is plain text so it can be concatenated into a causal language-model
+corpus.
+
+## Project Identity
+
+Instruction: Describe nanoeuler in one paragraph.
+Response: Nanoeuler is a small decoder-only transformer written from scratch in
+C++. It includes a byte-level BPE tokenizer, RMSNorm, RoPE, SwiGLU, grouped-query
+attention, multi-token prediction, a hand-written backward pass, gradient
+checking, CPU training, and a chat-style sampler.
+
+Instruction: Explain why the project name mentions Euler.
+Response: A residual block computes x = x + f(x). That has the same form as one
+forward Euler integration step with step size one. The analogy treats each layer
+as a learned step that moves the hidden state forward.
+
+Instruction: What should a new user run first?
+Response: Run make check first. The check builds the double-precision gradient
+checker and compares analytic gradients with finite-difference gradients. After
+that, run make and then ./army train to train the small showcase model.
+
+## Command Examples
+
+Prompt: Build the default binary.
+Completion:
+make
+
+Prompt: Run the gradient check.
+Completion:
+make check
+
+Prompt: Train the small model on the default corpus.
+Completion:
+./army train
+
+Prompt: Train the small model for 500 steps on a curated corpus.
+Completion:
+./army train small 500 data/curated_train.txt
+
+Prompt: Train the larger CPU model for 1000 steps on a custom corpus.
+Completion:
+./army train big 1000 data/pretrain.txt
+
+Prompt: Start the prompt continuation REPL after training.
+Completion:
+./army chat
+
+## Troubleshooting
+
+Instruction: The program prints "cannot open shakespeare.txt". What happened?
+Response: The trainer tried to load the default corpus from the current working
+directory. Run the command from the repository root, restore the file, or pass a
+corpus path when training.
+
+Instruction: The loss is noisy in the first few training steps. Is that always a
+bug?
+Response: Not necessarily. Early training uses random weights and the optimizer
+statistics are still forming. Look for sustained divergence, NaN values, or a
+loss that never improves over a longer interval.
+
+Instruction: Why can generated text repeat?
+Response: Repetition can come from a tiny model, a narrow corpus, overtraining,
+or a low-diversity sampling setup. It can also appear when the corpus contains
+duplicate text. Try a cleaner corpus, more varied data, a different temperature,
+or fewer training steps.
+
+Instruction: A gradient check fails after editing attention. Where should I look?
+Response: Check the causal mask, the softmax backward pass, the scale applied to
+the query-key dot product, the head indexing, and the accumulation of gradients
+for shared key-value heads.
+
+Instruction: A tokenizer round-trip warning appears. What does that mean?
+Response: Encoding and then decoding the corpus did not reproduce the original
+bytes. The merge table, merge application order, token byte table, or decoding
+copy length may be wrong.
+
+## Code Review Examples
+
+Instruction: Review a change that adds a corpus path argument.
+Response: Verify that the default path remains shakespeare.txt, invalid size
+names are rejected, the usage string is updated, the selected corpus path is
+printed in the training log, and existing commands still work.
+
+Instruction: Review a change to batch sampling.
+Response: Check that the sampled start index leaves room for T input tokens and
+K future targets. The maximum start should be less than data_n - T - K. Also
+check that the target offset is st + t + 1 + j.
+
+Instruction: Review a change to BPE training.
+Response: Confirm that pair counts are reset for each merge, only valid token ids
+are scanned, the best pair must occur more than once, and the decode table is
+rebuilt after the final merge list is known.
+
+Instruction: Review a change to checkpoint loading.
+Response: Confirm that the configuration, vocabulary size, merge count, merge
+pairs, and parameter tensor are read in the same order they were written. Check
+that short reads fail clearly.
+
+## Small Explanations
+
+Question: Why does nanoeuler use a byte-level tokenizer?
+Answer: A byte-level tokenizer can represent any input file without an unknown
+token. That makes the implementation simple and robust for experiments.
+
+Question: Why is the BPE vocabulary small?
+Answer: The project targets tiny local CPU runs. A small vocabulary keeps the
+embedding table and output head small, which reduces memory use and compute.
+
+Question: Why does generation use head zero?
+Answer: Head zero predicts the immediate next token. The other multi-token heads
+predict farther offsets and act as auxiliary training signals.
+
+Question: Why is a finite-difference gradient check expensive?
+Answer: It evaluates the model twice for each sampled parameter value. That is
+much slower than one backward pass, but it directly tests whether the analytic
+gradient matches the loss function.
+
+Question: What is a good local experiment?
+Answer: Build a small curated corpus, train for a few hundred steps, sample from
+fixed prompts, and compare the samples with a run trained on a noisier corpus.
+
+## Prompt Continuation Seeds
+
+Prompt: A residual block is like an Euler step because
+Expected continuation: it adds a learned change to the current hidden state, just
+as forward Euler adds a slope times a step size to the current state.
+
+Prompt: A tokenizer round-trip check is useful because
+Expected continuation: it verifies that the token stream can be decoded back to
+the exact original bytes.
+
+Prompt: When a model is small, the corpus should
+Expected continuation: be clean, focused, and repetitive in useful ways, because
+the model has limited capacity.
+
+Prompt: A gradient check compares
+Expected continuation: the analytic gradient from backpropagation with a
+numerical gradient computed by finite differences.
+
+## Experiment Log Examples
+
+Run: small-default
+Corpus: shakespeare.txt
+Steps: 3000
+Observation: The model learns character names, stage-like rhythm, and archaic
+phrasing because the default corpus is Shakespeare.
+
+Run: small-curated
+Corpus: data/curated_train.txt
+Steps: 500
+Observation: The model should pick up engineering vocabulary, command syntax,
+and short explanatory patterns sooner than it would from fiction.
+
+Run: big-books
+Corpus: data/pretrain.txt
+Steps: 5000
+Observation: The larger model has more capacity, but CPU training is much slower.
+Use this run mainly as a stress test unless more compute is available.
+
