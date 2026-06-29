@@ -1,0 +1,162 @@
+# Curated General Corpus
+
+This file is an original, compact corpus for small language-model experiments.
+It favors clear exposition, careful definitions, and repeated reasoning patterns.
+The topics are intentionally practical: math, systems, data cleaning, algorithms,
+and scientific habits. The goal is not to be large. The goal is to give a tiny
+model dense examples of precise language.
+
+## Reading a Problem
+
+A good solution starts by separating the question from the noise around it.
+First identify the inputs. Then identify the outputs. Then list the rules that
+connect the inputs to the outputs. If a rule is missing, name the assumption
+instead of hiding it in the implementation.
+
+Example:
+
+Problem: Given a list of integers, return the largest adjacent difference.
+Input: a finite list of integers.
+Output: one integer.
+Rule: compare each pair of neighboring elements.
+Edge case: a list with fewer than two elements has no adjacent difference. A
+caller should decide whether that means zero, an error, or an optional value.
+
+This style of reading prevents a common bug: solving a nearby problem instead of
+the given problem.
+
+## Data Cleaning
+
+Raw text usually contains headers, footers, markup, duplicate records, and broken
+encoding. A training corpus improves when those artifacts are removed before the
+model sees them. Cleaning is not only an aesthetic step. It changes the
+distribution of tokens.
+
+When cleaning a corpus, use a small checklist:
+
+1. Preserve the real content.
+2. Remove license boilerplate and navigation text when the license allows it.
+3. Normalize repeated blank lines.
+4. Keep paragraph boundaries when they carry meaning.
+5. Record the source and the cleaning rule.
+
+A dataset that cannot be explained is difficult to debug. A dataset with a short
+provenance note is easier to compare across experiments.
+
+## Sampling and Evaluation
+
+Loss is a useful number, but it is not the whole story. A lower loss on a noisy
+corpus may produce worse samples than a higher loss on a clean corpus. Inspecting
+samples is therefore part of the loop.
+
+A simple sampling report should include the prompt, the random seed if available,
+the temperature, the number of generated tokens, and a short human note. The note
+should describe concrete behavior: repetition, coherence, factual drift, syntax,
+or style. Avoid vague summaries such as "good" or "bad" when a specific failure
+mode can be named.
+
+## Algorithms
+
+An algorithm is a finite procedure that transforms inputs into outputs. A strong
+algorithm description gives the invariant, the stopping condition, and the cost.
+
+Insertion sort keeps the prefix of the array sorted. At step i, elements before i
+are already in order. The algorithm inserts element i into that sorted prefix by
+moving larger elements one position to the right. It stops when every element has
+been inserted. The worst-case cost is quadratic because each element may move
+across the prefix.
+
+Binary search keeps a different invariant. If the target exists, it is inside the
+current interval. Each comparison removes about half of the interval. The search
+stops when the interval is empty or when the target is found. The cost is
+logarithmic because halving a range repeatedly reaches one element after about
+log2(n) comparisons.
+
+## Numerical Thinking
+
+Computers store real numbers approximately. This matters when subtracting nearly
+equal values, summing many small terms, or comparing a computed value to zero.
+Numerical code should be written with tolerance and scale in mind.
+
+For example, a relative error test compares the difference to the magnitude of
+the quantities being compared. A typical formula is:
+
+relative_error = abs(a - b) / max(epsilon, abs(a) + abs(b))
+
+The epsilon prevents division by a tiny denominator. The sum in the denominator
+makes the comparison scale with the values. This is useful for gradient checks,
+where a numerical derivative and an analytic derivative should agree within a
+reasonable tolerance.
+
+## Debugging
+
+Debugging is the process of shrinking uncertainty. A useful debugging note says:
+
+Observation: what happened.
+Expectation: what should have happened.
+Reproduction: the smallest command or input that shows the behavior.
+Hypothesis: the current explanation.
+Test: the next action that can disprove the hypothesis.
+
+If a training run diverges, do not change many parameters at once. Check for NaN
+values, inspect the learning rate, verify the target indexing, and run a tiny
+batch through the forward and backward pass. When the problem disappears only at
+a smaller scale, the cause is often memory layout, indexing, or numerical range.
+
+## Systems Habits
+
+Reliable systems prefer explicit boundaries. A parser should own parsing. A
+model should own model state. A training loop should own optimization and
+logging. When one module quietly reaches into another module's private
+assumptions, small changes become risky.
+
+Good local tools have short feedback loops. A build command should fail clearly.
+A check command should verify the most fragile logic. A sample command should let
+the engineer inspect behavior without reading a checkpoint by hand.
+
+## Explanation Patterns
+
+A clear explanation often uses this shape:
+
+Claim: State the main idea.
+Reason: Explain why the claim is true.
+Example: Show a concrete case.
+Boundary: Name where the claim stops applying.
+
+Claim: A smaller model benefits from cleaner data.
+Reason: It has limited capacity, so repeated noise competes with useful
+patterns.
+Example: Header boilerplate can become a memorized generation habit.
+Boundary: A large model trained on enough diverse data can tolerate more noise,
+but cleaning still improves efficiency.
+
+## Short Reference Notes
+
+A token is a unit consumed by a language model.
+A byte-level tokenizer can represent any byte sequence.
+A vocabulary maps token ids to byte strings or text pieces.
+A context window limits how many tokens are visible at once.
+A batch contains multiple training examples processed together.
+A gradient points in the direction of increasing loss.
+Gradient descent updates parameters in the opposite direction.
+AdamW combines adaptive moments with decoupled weight decay.
+A checkpoint stores the information needed to resume or sample a model.
+
+## Worked Reasoning Examples
+
+Question: Why does a clean corpus help a small language model?
+Answer: The model has few parameters and a short context window. If the corpus is
+full of boilerplate, duplicate headers, and markup, the model spends capacity on
+patterns that are not useful for the target behavior. Clean text gives the model
+more examples of the style and reasoning we actually want.
+
+Question: Why should a command-line tool print the corpus path?
+Answer: Training outputs are only interpretable when the input is known. If two
+runs use different corpora but write similar logs, the comparison can be
+misleading. Printing the corpus path makes the run easier to reproduce.
+
+Question: What is the difference between a bug and an experiment result?
+Answer: A bug violates the intended rules of the program. An experiment result
+follows the rules but may be disappointing. The first step is to determine which
+case applies. That requires checking inputs, invariants, and expected behavior.
+
