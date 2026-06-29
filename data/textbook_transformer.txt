@@ -1,0 +1,164 @@
+# Textbook Transformer Corpus
+
+This original corpus explains the ideas used by a small decoder-only
+transformer. It is written in a textbook style so it can serve as high-signal
+training text for a tiny model.
+
+## Chapter 1: Language Modeling
+
+A language model estimates the probability of the next token given the tokens
+that came before it. If the context is "the matrix product is", the model should
+assign higher probability to continuations such as "associative" or "computed"
+than to unrelated words. During training, the model sees a sequence and is asked
+to predict the next token at each position.
+
+The training objective is cross entropy. For one position, the model produces a
+logit for every token in the vocabulary. The softmax converts logits into
+probabilities. The loss is the negative logarithm of the probability assigned to
+the correct token. If the correct token receives high probability, the loss is
+small. If it receives low probability, the loss is large.
+
+## Chapter 2: Tokens and Byte Pair Encoding
+
+Text must be converted into token ids before it enters the model. A byte-level
+tokenizer starts with one token for each possible byte. This gives complete
+coverage: every file can be represented because every file is a sequence of
+bytes.
+
+Byte pair encoding improves efficiency by merging frequent adjacent pairs. If
+the pair "t" and "h" occurs often, the tokenizer may create a new token for
+"th". Later it may merge that token with "e" to create "the". The merge list is
+ordered. Encoding applies the merges in that order.
+
+A byte-level BPE tokenizer has a useful property: decoding can exactly reproduce
+the original bytes when the merge table is correct. A round-trip check encodes a
+corpus, decodes the token stream, and compares the result to the original input.
+If the bytes differ, the tokenizer has a correctness bug.
+
+## Chapter 3: Embeddings
+
+An embedding table maps token ids to vectors. If the model dimension is C and the
+vocabulary size is V, the embedding table has V times C learned values. The row
+for a token becomes the vector representation of that token.
+
+Embeddings are learned by gradient descent. A token that appears in many contexts
+receives many gradient updates. Over time, the vector becomes useful for
+predicting nearby tokens. The vector does not need to contain a human-readable
+meaning. It only needs to help the model reduce loss.
+
+## Chapter 4: Attention
+
+Self-attention lets each position read information from earlier positions. The
+model computes three vectors for each token: a query, a key, and a value. A query
+asks what the position needs. A key describes what a position offers. A value is
+the information that will be mixed into the output.
+
+For a single head, the attention score between position i and position j is the
+dot product of query i and key j, scaled by the square root of the head size. A
+causal mask prevents position i from attending to future positions. After the
+mask, softmax turns scores into weights. The output is the weighted sum of value
+vectors.
+
+Grouped-query attention uses more query heads than key-value heads. Several
+query heads share the same key and value heads. This saves memory and compute
+while preserving multiple query views.
+
+## Chapter 5: Rotary Position Embeddings
+
+Attention by itself does not know token order. Rotary position embeddings add
+order by rotating query and key vector pairs by an angle that depends on
+position. The dot product between a rotated query and a rotated key then depends
+on their relative positions.
+
+RoPE is applied to queries and keys, not to values. The value vector carries the
+content that will be mixed. The query and key vectors determine which positions
+are relevant.
+
+## Chapter 6: Normalization
+
+RMSNorm rescales a vector by its root mean square. It computes the mean of the
+squared components, adds a small epsilon, takes the square root, and divides the
+input by that value. A learned scale vector then adjusts each channel.
+
+Pre-norm transformers apply normalization before attention and before the feed
+forward network. This improves optimization because each sublayer receives a
+better-conditioned input. The residual connection then adds the sublayer output
+back to the stream.
+
+## Chapter 7: Residual Blocks and Euler Steps
+
+A residual block has the form:
+
+x_next = x + f(x)
+
+This resembles one step of the forward Euler method for an ordinary differential
+equation:
+
+x(t + dt) = x(t) + dt * f(x(t))
+
+When dt is one, the formulas have the same shape. In this view, depth acts like
+integration time. Each layer moves the hidden state by one learned step. This
+analogy is not required to use a transformer, but it gives a useful mental model
+for residual networks.
+
+## Chapter 8: SwiGLU
+
+A feed-forward network expands the channel dimension, applies a nonlinearity, and
+projects back to the model dimension. SwiGLU uses two input projections. One
+projection is passed through the SiLU function and acts like a gate. The other
+projection carries candidate values. Their elementwise product is projected down.
+
+SwiGLU is useful because the gate can control which features pass through. The
+network can both transform information and decide how strongly to expose the
+transformed signal.
+
+## Chapter 9: Multi-Token Prediction
+
+Standard language modeling predicts the next token. Multi-token prediction adds
+extra heads that predict several future offsets. Head zero predicts the next
+token. Head one predicts the token after that. Additional heads provide auxiliary
+training signals.
+
+During generation, the simplest decoder uses head zero. The extra heads can still
+improve the representation because they ask the hidden state to carry information
+about more than one immediate next token.
+
+## Chapter 10: Backpropagation
+
+Backpropagation applies the chain rule from the loss back to the parameters. A
+hand-written backward pass must match the forward computation exactly. If the
+forward pass broadcasts, reshapes, masks, or normalizes a tensor, the backward
+pass must account for that operation.
+
+A central finite difference checks a gradient by measuring how the loss changes
+when one parameter is nudged in both directions:
+
+numerical_gradient = (loss(parameter + eps) - loss(parameter - eps)) / (2 * eps)
+
+This numerical value is compared with the analytic gradient from backpropagation.
+The check is slow but valuable. It catches indexing mistakes, missing scale
+factors, and incorrect reductions.
+
+## Chapter 11: Optimization
+
+AdamW keeps moving averages of gradients and squared gradients. The first moment
+estimates direction. The second moment estimates scale. Bias correction accounts
+for the fact that the averages start at zero. Weight decay is applied separately
+from the adaptive update.
+
+A warmup schedule increases the learning rate gradually at the start of training.
+This avoids taking large steps before the optimizer statistics are meaningful.
+After warmup, cosine decay slowly lowers the learning rate. The early steps find
+a useful region; the later steps refine it.
+
+## Chapter 12: Practical Training Notes
+
+For a tiny CPU model, data quality matters more than raw data volume. A compact
+corpus with clear explanations can teach format, grammar, and local domain
+vocabulary. A large noisy corpus may teach artifacts first.
+
+When comparing runs, keep the configuration stable. Change one thing at a time:
+the corpus, the learning rate, the number of layers, or the context length. A
+training log should show the model size, the corpus path, the loss, the learning
+rate, and elapsed time.
+
