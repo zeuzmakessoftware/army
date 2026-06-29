@@ -44,23 +44,6 @@ This is a learning and systems project, not a production language model. The
 small models can learn local style from a corpus, but they do not have reliable
 world knowledge.
 
-## Why Euler?
-
-Each residual sub-layer applies:
-
-```txt
-x = x + f(x)
-```
-
-That has the same shape as a forward-Euler integration step for `dx/dt = f(x)`:
-
-```txt
-x(t + dt) = x(t) + dt * f(x(t))
-```
-
-With `dt = 1`, transformer depth can be read as integration time. The name is a
-nod to that residual-network-as-discretized-flow view.
-
 ## Architecture
 
 Each block is:
